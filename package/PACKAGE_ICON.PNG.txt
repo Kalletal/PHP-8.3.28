@@ -1,0 +1,19 @@
+PLACEHOLDER: Package Icon (64x64 PNG)
+
+This file should be replaced with a proper 64x64 PNG image.
+
+Recommended design:
+- PHP elephant logo in blue/purple gradient
+- Size: 64x64 pixels
+- Format: PNG with transparency
+- Filename: PACKAGE_ICON.PNG (remove .txt extension)
+
+You can use tools like:
+- GIMP, Photoshop, or Inkscape for design
+- Online PNG generators
+- PHP official logo from php.net/download-logos.php
+
+To generate quickly:
+```bash
+convert -size 64x64 xc:blue -fill white -font DejaVu-Sans -pointsize 24 -gravity center -annotate +0+0 "PHP\n8.3" PACKAGE_ICON.PNG
+```

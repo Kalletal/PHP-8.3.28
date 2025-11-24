@@ -1,0 +1,11 @@
+{
+  "title": "PHP 8.3.28 FPM",
+  "display_name": "PHP 8.3.28 FPM Socket",
+  "protocols": {
+    "php83-fpm": {
+      "name": "php83-fpm",
+      "socket": "/run/php-fpm/php83-fpm.sock",
+      "type": "unix"
+    }
+  }
+}

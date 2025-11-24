@@ -1,0 +1,60 @@
+#!/bin/bash
+# PHP 8.3.28 Pre-Installation Script
+# Task T037
+# Checks port availability and disk space before installation
+
+set -e
+
+PACKAGE_NAME="PHP8328"
+MIN_DISK_SPACE_MB=500
+ADMIN_PORT=9083
+
+echo "==> PHP 8.3.28 Pre-Installation Checks"
+
+# Check if running as root or with sufficient privileges
+if [ "$(id -u)" -ne 0 ]; then
+    echo "ERROR: This script must be run as root"
+    exit 1
+fi
+
+# Check disk space
+echo "Checking disk space..."
+AVAILABLE_SPACE=$(df -m /var/packages | tail -1 | awk '{print $4}')
+
+if [ "${AVAILABLE_SPACE}" -lt "${MIN_DISK_SPACE_MB}" ]; then
+    echo "ERROR: Insufficient disk space. Required: ${MIN_DISK_SPACE_MB}MB, Available: ${AVAILABLE_SPACE}MB"
+    exit 1
+fi
+
+echo "Disk space check: OK (${AVAILABLE_SPACE}MB available)"
+
+# Check if admin port is available
+echo "Checking admin port ${ADMIN_PORT}..."
+if netstat -tuln 2>/dev/null | grep -q ":${ADMIN_PORT} "; then
+    echo "WARNING: Port ${ADMIN_PORT} is already in use. Extension manager UI may not be accessible."
+    # Don't fail installation, just warn
+fi
+
+# Check if PHP-FPM socket path is available
+SOCKET_DIR="/run/php-fpm"
+if [ ! -d "${SOCKET_DIR}" ]; then
+    echo "Creating PHP-FPM socket directory: ${SOCKET_DIR}"
+    mkdir -p "${SOCKET_DIR}"
+    chmod 755 "${SOCKET_DIR}"
+fi
+
+# Check if Web Station is installed (optional dependency)
+if [ ! -d "/var/packages/WebStation" ]; then
+    echo "NOTE: Web Station not installed. PHP will be available but not integrated with Web Station."
+fi
+
+# Check for conflicting PHP packages
+CONFLICTING_PACKAGES=""
+for pkg in PHP56 PHP70 PHP71 PHP72 PHP73 PHP74 PHP80 PHP81 PHP82 PHP83; do
+    if [ -d "/var/packages/${pkg}" ] && [ "${pkg}" != "${PACKAGE_NAME}" ]; then
+        echo "NOTE: Found existing PHP package: ${pkg}. Multiple PHP versions can coexist."
+    fi
+done
+
+echo "==> Pre-installation checks passed"
+exit 0

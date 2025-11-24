@@ -1,0 +1,174 @@
+#!/bin/bash
+# PHP 8.3.28 Service Management Script
+# Task T039
+# Manages PHP-FPM service (start, stop, status, restart)
+
+PACKAGE_NAME="PHP8328"
+SYNOPKG_PKGDEST="/var/packages/${PACKAGE_NAME}/target"
+SYNOPKG_PKGVAR="/var/packages/${PACKAGE_NAME}/var"
+
+PHP_FPM_BIN="${SYNOPKG_PKGDEST}/bin/php-fpm"
+PHP_FPM_CONF="${SYNOPKG_PKGDEST}/etc/php-fpm.conf"
+PHP_FPM_PID="/run/php-fpm/php83-fpm.pid"
+PHP_FPM_SOCKET="/run/php-fpm/php83-fpm.sock"
+
+case "$1" in
+    start)
+        echo "Starting PHP 8.3.28 FPM..."
+
+        # Check if already running
+        if [ -f "${PHP_FPM_PID}" ]; then
+            PID=$(cat "${PHP_FPM_PID}")
+            if kill -0 "${PID}" 2>/dev/null; then
+                echo "PHP-FPM is already running (PID: ${PID})"
+                exit 0
+            else
+                # Stale PID file
+                rm -f "${PHP_FPM_PID}"
+            fi
+        fi
+
+        # Ensure socket directory exists
+        mkdir -p /run/php-fpm
+        chown http:http /run/php-fpm
+
+        # Clean up stale socket
+        if [ -S "${PHP_FPM_SOCKET}" ]; then
+            rm -f "${PHP_FPM_SOCKET}"
+        fi
+
+        # Start PHP-FPM
+        if [ ! -f "${PHP_FPM_BIN}" ]; then
+            echo "ERROR: PHP-FPM binary not found: ${PHP_FPM_BIN}"
+            exit 1
+        fi
+
+        if [ ! -f "${PHP_FPM_CONF}" ]; then
+            echo "ERROR: PHP-FPM configuration not found: ${PHP_FPM_CONF}"
+            exit 1
+        fi
+
+        "${PHP_FPM_BIN}" --fpm-config "${PHP_FPM_CONF}" --pid "${PHP_FPM_PID}"
+
+        if [ $? -eq 0 ]; then
+            echo "PHP 8.3.28 FPM started successfully"
+
+            # Wait for socket to be created
+            for i in {1..10}; do
+                if [ -S "${PHP_FPM_SOCKET}" ]; then
+                    echo "FPM socket created: ${PHP_FPM_SOCKET}"
+                    exit 0
+                fi
+                sleep 0.5
+            done
+
+            echo "WARNING: FPM started but socket not detected"
+            exit 0
+        else
+            echo "ERROR: Failed to start PHP-FPM"
+            cat "${SYNOPKG_PKGVAR}/logs/php_errors.log" 2>/dev/null | tail -20
+            exit 1
+        fi
+        ;;
+
+    stop)
+        echo "Stopping PHP 8.3.28 FPM..."
+
+        if [ ! -f "${PHP_FPM_PID}" ]; then
+            echo "PHP-FPM is not running (no PID file)"
+            exit 0
+        fi
+
+        PID=$(cat "${PHP_FPM_PID}")
+
+        if ! kill -0 "${PID}" 2>/dev/null; then
+            echo "PHP-FPM is not running (stale PID file)"
+            rm -f "${PHP_FPM_PID}"
+            exit 0
+        fi
+
+        # Graceful shutdown (SIGQUIT)
+        kill -QUIT "${PID}"
+
+        # Wait for process to stop
+        for i in {1..30}; do
+            if ! kill -0 "${PID}" 2>/dev/null; then
+                echo "PHP-FPM stopped successfully"
+                rm -f "${PHP_FPM_PID}"
+                rm -f "${PHP_FPM_SOCKET}"
+                exit 0
+            fi
+            sleep 0.5
+        done
+
+        # Force kill if graceful shutdown failed
+        echo "WARNING: Graceful shutdown timed out, forcing stop"
+        kill -KILL "${PID}" 2>/dev/null
+        rm -f "${PHP_FPM_PID}"
+        rm -f "${PHP_FPM_SOCKET}"
+        exit 0
+        ;;
+
+    status)
+        if [ ! -f "${PHP_FPM_PID}" ]; then
+            exit 3  # Not running
+        fi
+
+        PID=$(cat "${PHP_FPM_PID}")
+
+        if kill -0 "${PID}" 2>/dev/null; then
+            exit 0  # Running
+        else
+            exit 3  # Not running (stale PID)
+        fi
+        ;;
+
+    restart)
+        echo "Restarting PHP 8.3.28 FPM..."
+        $0 stop
+        sleep 2
+        $0 start
+        ;;
+
+    reload)
+        echo "Reloading PHP 8.3.28 FPM configuration..."
+
+        if [ ! -f "${PHP_FPM_PID}" ]; then
+            echo "ERROR: PHP-FPM is not running"
+            exit 1
+        fi
+
+        PID=$(cat "${PHP_FPM_PID}")
+
+        if ! kill -0 "${PID}" 2>/dev/null; then
+            echo "ERROR: PHP-FPM is not running"
+            exit 1
+        fi
+
+        # Reload configuration (SIGUSR2)
+        kill -USR2 "${PID}"
+
+        if [ $? -eq 0 ]; then
+            echo "PHP-FPM configuration reloaded"
+            exit 0
+        else
+            echo "ERROR: Failed to reload PHP-FPM"
+            exit 1
+        fi
+        ;;
+
+    log)
+        echo "==> PHP Error Log (last 50 lines):"
+        tail -50 "${SYNOPKG_PKGVAR}/logs/php_errors.log" 2>/dev/null || echo "No error log found"
+        echo ""
+        echo "==> FPM Log (last 50 lines):"
+        tail -50 "${SYNOPKG_PKGVAR}/logs/php-fpm.log" 2>/dev/null || echo "No FPM log found"
+        ;;
+
+    *)
+        echo "Usage: $0 {start|stop|status|restart|reload|log}"
+        exit 1
+        ;;
+esac
+
+exit 0

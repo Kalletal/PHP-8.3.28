@@ -1,0 +1,18 @@
+{
+  "version": "8.3.28",
+  "package_version": "0001",
+  "install_date": "",
+  "last_modified": "",
+  "admin_port": 9083,
+  "fpm_socket": "/run/php-fpm/php83-fpm.sock",
+  "php_ini_path": "/var/packages/PHP8328/target/etc/php.ini",
+  "fpm_conf_path": "/var/packages/PHP8328/target/etc/php-fpm.conf",
+  "extension_dir": "/var/packages/PHP8328/target/lib/php/extensions",
+  "conf_d_dir": "/var/packages/PHP8328/target/etc/conf.d",
+  "features": {
+    "web_station_integration": true,
+    "extension_manager_ui": true,
+    "dynamic_extension_toggle": true,
+    "auto_backup": true
+  }
+}

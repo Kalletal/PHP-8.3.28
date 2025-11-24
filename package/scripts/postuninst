@@ -1,0 +1,40 @@
+#!/bin/bash
+# PHP 8.3.28 Post-Uninstallation Script
+# Task T041
+# Cleans up package data, logs, and Web Station integration
+
+PACKAGE_NAME="PHP8328"
+SYNOPKG_PKGVAR="/var/packages/${PACKAGE_NAME}/var"
+
+echo "==> PHP 8.3.28 Post-Uninstallation Cleanup"
+
+# Clean up socket directory
+echo "Cleaning up socket files..."
+rm -f /run/php-fpm/php83-fpm.sock
+rm -f /run/php-fpm/php83-fpm.pid
+
+# Remove Web Station integration
+if [ -d "/var/packages/WebStation" ]; then
+    echo "Removing Web Station integration..."
+    WS_CONFIG="/usr/syno/etc/packages/WebStation/backend.d/php83.json"
+    if [ -f "${WS_CONFIG}" ]; then
+        rm -f "${WS_CONFIG}"
+        echo "Web Station backend configuration removed"
+    fi
+fi
+
+# Clean up package data (optional - preserves logs by default)
+# Uncomment to remove all package data on uninstall:
+# if [ -d "${SYNOPKG_PKGVAR}" ]; then
+#     echo "Removing package data..."
+#     rm -rf "${SYNOPKG_PKGVAR}"
+# fi
+
+# Log removal
+echo "[$(date -Iseconds)] Package uninstalled" >> "${SYNOPKG_PKGVAR}/logs/modifications.log" 2>/dev/null || true
+
+echo "==> Post-uninstallation complete"
+echo "Package data preserved at: ${SYNOPKG_PKGVAR}"
+echo "To completely remove all data, manually delete: ${SYNOPKG_PKGVAR}"
+
+exit 0

@@ -1,0 +1,20 @@
+{
+  "webstation": {
+    "php": {
+      "backend": 12,
+      "display_name": "PHP 8.3",
+      "display_name_fre": "PHP 8.3",
+      "display_name_ger": "PHP 8.3",
+      "display_name_chs": "PHP 8.3",
+      "php_bin": "/var/packages/PHP8328/target/bin/php",
+      "php_fpm_bin": "/var/packages/PHP8328/target/bin/php-fpm",
+      "php_fpm_conf": "/var/packages/PHP8328/target/etc/php-fpm.conf",
+      "extensions_dir": "/var/packages/PHP8328/target/lib/php/extensions",
+      "ini_file": "/var/packages/PHP8328/target/etc/php.ini",
+      "profile_desc": "PHP 8.3.28 with extension manager",
+      "profile_desc_fre": "PHP 8.3.28 avec gestionnaire d'extensions",
+      "profile_desc_ger": "PHP 8.3.28 mit Erweiterungsmanager",
+      "profile_desc_chs": "PHP 8.3.28 扩展管理器"
+    }
+  }
+}

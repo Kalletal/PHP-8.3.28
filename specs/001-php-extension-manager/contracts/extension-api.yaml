@@ -1,0 +1,450 @@
+openapi: 3.0.3
+info:
+  title: PHP 8.3.28 Extension Manager API
+  version: 1.0.0
+  description: RESTful API for managing PHP extensions on Synology NAS
+
+servers:
+  - url: http://{nas_ip}:9000/api
+    description: Synology NAS Extension Manager
+
+paths:
+  /extensions:
+    get:
+      summary: List all extensions
+      operationId: listExtensions
+      tags: [Extensions]
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+            enum: [Database, Caching, Graphics, Security, Networking, Text, System, Development]
+        - name: enabled
+          in: query
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of extensions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  extensions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Extension'
+
+  /extensions/{name}:
+    get:
+      summary: Get extension details
+      operationId: getExtension
+      tags: [Extensions]
+      parameters:
+        - $ref: '#/components/parameters/ExtensionName'
+      responses:
+        '200':
+          description: Extension details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Extension'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /extensions/{name}/enable:
+    post:
+      summary: Enable an extension
+      operationId: enableExtension
+      tags: [Extensions]
+      parameters:
+        - $ref: '#/components/parameters/ExtensionName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                csrf_token:
+                  type: string
+      responses:
+        '200':
+          description: Extension enabled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /extensions/{name}/disable:
+    post:
+      summary: Disable an extension
+      operationId: disableExtension
+      tags: [Extensions]
+      parameters:
+        - $ref: '#/components/parameters/ExtensionName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                csrf_token:
+                  type: string
+      responses:
+        '200':
+          description: Extension disabled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /extensions/bulk:
+    post:
+      summary: Batch enable/disable extensions
+      operationId: bulkUpdateExtensions
+      tags: [Extensions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enable:
+                  type: array
+                  items:
+                    type: string
+                disable:
+                  type: array
+                  items:
+                    type: string
+                csrf_token:
+                  type: string
+      responses:
+        '200':
+          description: Bulk operation completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  results:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      properties:
+                        success:
+                          type: boolean
+                        message:
+                          type: string
+
+  /service/status:
+    get:
+      summary: Get PHP-FPM service status
+      operationId: getServiceStatus
+      tags: [Service]
+      responses:
+        '200':
+          description: Service status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceStatus'
+
+  /service/restart:
+    post:
+      summary: Restart PHP-FPM service
+      operationId: restartService
+      tags: [Service]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                csrf_token:
+                  type: string
+      responses:
+        '200':
+          description: Service restarted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /config:
+    get:
+      summary: Get PHP configuration
+      operationId: getConfig
+      tags: [Configuration]
+      responses:
+        '200':
+          description: PHP configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhpConfig'
+
+    put:
+      summary: Update PHP configuration
+      operationId: updateConfig
+      tags: [Configuration]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                memory_limit:
+                  type: string
+                  pattern: '^\d+(M|G)$'
+                upload_max_filesize:
+                  type: string
+                  pattern: '^\d+(M|G)$'
+                post_max_size:
+                  type: string
+                  pattern: '^\d+(M|G)$'
+                max_execution_time:
+                  type: integer
+                  minimum: 30
+                  maximum: 3600
+                csrf_token:
+                  type: string
+      responses:
+        '200':
+          description: Configuration updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /logs:
+    get:
+      summary: Get recent modification logs
+      operationId: getLogs
+      tags: [Logs]
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 1000
+        - name: action
+          in: query
+          schema:
+            type: string
+            enum: [extension_enabled, extension_disabled, config_updated, service_restarted, service_failed]
+      responses:
+        '200':
+          description: Log entries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  logs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ModificationLog'
+
+components:
+  schemas:
+    Extension:
+      type: object
+      required: [name, display_name, description, category, version, type, enabled, priority, file_path]
+      properties:
+        name:
+          type: string
+          example: redis
+        display_name:
+          type: string
+          example: Redis
+        description:
+          type: string
+          example: In-memory data structure store
+        category:
+          type: string
+          enum: [Database, Caching, Graphics, Security, Networking, Text, System, Development]
+        version:
+          type: string
+          example: 6.0.2
+        type:
+          type: string
+          enum: [core, bundled, pecl]
+        enabled:
+          type: boolean
+        priority:
+          type: string
+          enum: [essential, recommended, optional]
+        file_path:
+          type: string
+          example: /var/packages/PHP8328/target/lib/php/extensions/redis.so
+        dependencies:
+          type: array
+          items:
+            type: string
+        system_libraries:
+          type: array
+          items:
+            type: string
+
+    PhpConfig:
+      type: object
+      properties:
+        version:
+          type: string
+          example: 8.3.28
+        config_file_path:
+          type: string
+        conf_d_path:
+          type: string
+        extension_dir:
+          type: string
+        service_status:
+          type: string
+          enum: [running, stopped, restarting]
+        service_pid:
+          type: integer
+          nullable: true
+        enabled_extensions:
+          type: array
+          items:
+            type: string
+        settings:
+          type: object
+          properties:
+            memory_limit:
+              type: string
+            upload_max_filesize:
+              type: string
+            post_max_size:
+              type: string
+            max_execution_time:
+              type: integer
+        last_modified:
+          type: string
+          format: date-time
+        last_restart:
+          type: string
+          format: date-time
+          nullable: true
+
+    ServiceStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [running, stopped, restarting]
+        pid:
+          type: integer
+          nullable: true
+        uptime_seconds:
+          type: integer
+        memory_usage_mb:
+          type: number
+
+    ModificationLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+        user:
+          type: string
+        action:
+          type: string
+          enum: [extension_enabled, extension_disabled, config_updated, service_restarted, service_failed]
+        target:
+          type: string
+          nullable: true
+        old_value:
+          type: string
+          nullable: true
+        new_value:
+          type: string
+          nullable: true
+        success:
+          type: boolean
+        error_message:
+          type: string
+          nullable: true
+        ip_address:
+          type: string
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+
+  parameters:
+    ExtensionName:
+      name: name
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-z0-9_]+$'
+      description: Extension name
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Forbidden - Admin privileges required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

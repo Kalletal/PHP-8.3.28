@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git fetch:*)",
+      "Bash(powershell.exe:*)",
+      "WebSearch",
+      "WebFetch(domain:help.synology.com)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:archive.synology.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:en.wikipedia.org)",
+      "WebFetch(domain:grokipedia.com)",
+      "Bash(git rev-parse:*)",
+      "Bash(git add:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

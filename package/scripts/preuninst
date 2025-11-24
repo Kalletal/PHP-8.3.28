@@ -1,0 +1,44 @@
+#!/bin/bash
+# PHP 8.3.28 Pre-Uninstallation Script
+# Task T040
+# Checks for active PHP-FPM connections and warns user
+
+PACKAGE_NAME="PHP8328"
+PHP_FPM_PID="/run/php-fpm/php83-fpm.pid"
+
+echo "==> PHP 8.3.28 Pre-Uninstallation Checks"
+
+# Check if PHP-FPM is running
+if [ -f "${PHP_FPM_PID}" ]; then
+    PID=$(cat "${PHP_FPM_PID}")
+    if kill -0 "${PID}" 2>/dev/null; then
+        echo "WARNING: PHP-FPM is currently running and will be stopped"
+
+        # Count active connections
+        CONNECTIONS=$(netstat -an 2>/dev/null | grep -c "php83-fpm.sock" || echo "0")
+        if [ "${CONNECTIONS}" -gt 0 ]; then
+            echo "WARNING: ${CONNECTIONS} active PHP-FPM connections detected"
+            echo "These connections will be terminated during uninstallation"
+        fi
+    fi
+fi
+
+# Check if Web Station is using this PHP version
+if [ -d "/var/packages/WebStation" ]; then
+    WS_CONFIG="/usr/syno/etc/packages/WebStation/backend.d/php83.json"
+    if [ -f "${WS_CONFIG}" ]; then
+        echo "WARNING: PHP 8.3 is registered with Web Station"
+        echo "Virtual hosts using PHP 8.3 will need to be reconfigured"
+    fi
+fi
+
+# Check for running PHP processes
+RUNNING_PROCESSES=$(ps aux | grep -c "[p]hp.*${PACKAGE_NAME}" || echo "0")
+if [ "${RUNNING_PROCESSES}" -gt 0 ]; then
+    echo "WARNING: ${RUNNING_PROCESSES} PHP processes are currently running"
+fi
+
+echo "==> Pre-uninstallation checks complete"
+echo "Proceeding with uninstallation..."
+
+exit 0

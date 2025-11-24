@@ -1,0 +1,255 @@
+#!/bin/bash
+# PHP 8.3.28 Post-Installation Script
+# Task T038
+# Creates directories, generates php.ini, enables selected extensions
+
+set -e
+
+PACKAGE_NAME="PHP8328"
+SYNOPKG_PKGDEST="/var/packages/${PACKAGE_NAME}/target"
+SYNOPKG_PKGVAR="/var/packages/${PACKAGE_NAME}/var"
+
+echo "==> PHP 8.3.28 Post-Installation Setup"
+
+# Create required directories
+echo "Creating package directories..."
+mkdir -p "${SYNOPKG_PKGVAR}/logs"
+mkdir -p "${SYNOPKG_PKGVAR}/data"
+mkdir -p "${SYNOPKG_PKGVAR}/backups"
+mkdir -p "${SYNOPKG_PKGDEST}/etc/conf.d"
+mkdir -p "/run/php-fpm"
+
+# Set permissions
+chown -R ${PACKAGE_NAME}:${PACKAGE_NAME} "${SYNOPKG_PKGVAR}" 2>/dev/null || chown -R http:http "${SYNOPKG_PKGVAR}"
+chown http:http "/run/php-fpm"
+chmod 755 "${SYNOPKG_PKGVAR}/logs"
+chmod 755 "${SYNOPKG_PKGVAR}/data"
+
+# Generate php.ini from wizard values
+echo "Generating php.ini configuration..."
+PHP_INI="${SYNOPKG_PKGDEST}/etc/php.ini"
+
+# Get wizard values (passed as environment variables by DSM)
+MEMORY_LIMIT="${php_memory_limit:-256M}"
+UPLOAD_MAX="${php_upload_max_filesize:-64M}"
+POST_MAX="${php_post_max_size:-64M}"
+MAX_EXEC_TIME="${php_max_execution_time:-300}"
+TIMEZONE="${php_timezone:-UTC}"
+
+# Copy base php.ini template
+if [ -f "${SYNOPKG_PKGDEST}/etc/php.ini.template" ]; then
+    cp "${SYNOPKG_PKGDEST}/etc/php.ini.template" "${PHP_INI}"
+else
+    # Create minimal php.ini
+    cat > "${PHP_INI}" << 'EOFINI'
+[PHP]
+engine = On
+short_open_tag = Off
+precision = 14
+output_buffering = 4096
+zlib.output_compression = Off
+implicit_flush = Off
+serialize_precision = -1
+disable_functions =
+disable_classes =
+zend.enable_gc = On
+zend.exception_ignore_args = On
+expose_php = Off
+max_execution_time = 300
+max_input_time = 60
+memory_limit = 256M
+error_reporting = E_ALL & ~E_DEPRECATED & ~E_STRICT
+display_errors = Off
+display_startup_errors = Off
+log_errors = On
+log_errors_max_len = 1024
+ignore_repeated_errors = Off
+ignore_repeated_source = Off
+report_memleaks = On
+variables_order = "GPCS"
+request_order = "GP"
+register_argc_argv = Off
+auto_globals_jit = On
+post_max_size = 64M
+auto_prepend_file =
+auto_append_file =
+default_mimetype = "text/html"
+default_charset = "UTF-8"
+include_path = ".:/usr/share/pear"
+doc_root =
+user_dir =
+enable_dl = Off
+file_uploads = On
+upload_max_filesize = 64M
+max_file_uploads = 20
+allow_url_fopen = On
+allow_url_include = Off
+default_socket_timeout = 60
+
+[CLI Server]
+cli_server.color = On
+
+[Date]
+date.timezone = UTC
+
+[Pdo_mysql]
+pdo_mysql.default_socket=
+
+[mail function]
+SMTP = localhost
+smtp_port = 25
+mail.add_x_header = Off
+
+[ODBC]
+odbc.allow_persistent = On
+odbc.check_persistent = On
+odbc.max_persistent = -1
+odbc.max_links = -1
+odbc.defaultlrl = 4096
+odbc.defaultbinmode = 1
+
+[MySQLi]
+mysqli.max_persistent = -1
+mysqli.allow_persistent = On
+mysqli.max_links = -1
+mysqli.default_port = 3306
+mysqli.default_socket =
+mysqli.default_host =
+mysqli.default_user =
+mysqli.default_pw =
+mysqli.reconnect = Off
+
+[Session]
+session.save_handler = files
+session.use_strict_mode = 0
+session.use_cookies = 1
+session.use_only_cookies = 1
+session.name = PHPSESSID
+session.auto_start = 0
+session.cookie_lifetime = 0
+session.cookie_path = /
+session.cookie_domain =
+session.cookie_httponly =
+session.cookie_samesite =
+session.serialize_handler = php
+session.gc_probability = 1
+session.gc_divisor = 1000
+session.gc_maxlifetime = 1440
+session.referer_check =
+session.cache_limiter = nocache
+session.cache_expire = 180
+session.use_trans_sid = 0
+session.sid_length = 26
+session.trans_sid_tags = "a=href,area=href,frame=src,form="
+session.sid_bits_per_character = 5
+
+[Assertion]
+zend.assertions = -1
+
+[opcache]
+opcache.enable=1
+opcache.enable_cli=1
+opcache.memory_consumption=128
+opcache.interned_strings_buffer=8
+opcache.max_accelerated_files=10000
+opcache.revalidate_freq=2
+opcache.fast_shutdown=1
+
+[ldap]
+ldap.max_links = -1
+EOFINI
+fi
+
+# Apply wizard values to php.ini
+sed -i "s|^memory_limit = .*|memory_limit = ${MEMORY_LIMIT}|" "${PHP_INI}"
+sed -i "s|^upload_max_filesize = .*|upload_max_filesize = ${UPLOAD_MAX}|" "${PHP_INI}"
+sed -i "s|^post_max_size = .*|post_max_size = ${POST_MAX}|" "${PHP_INI}"
+sed -i "s|^max_execution_time = .*|max_execution_time = ${MAX_EXEC_TIME}|" "${PHP_INI}"
+sed -i "s|^date.timezone = .*|date.timezone = ${TIMEZONE}|" "${PHP_INI}"
+
+# Set error log path
+echo "error_log = ${SYNOPKG_PKGVAR}/logs/php_errors.log" >> "${PHP_INI}"
+
+echo "PHP configuration applied: memory=${MEMORY_LIMIT}, upload=${UPLOAD_MAX}, timezone=${TIMEZONE}"
+
+# Enable selected extensions from wizard
+echo "Configuring extensions..."
+
+# Initialize extensions.json if it doesn't exist
+EXTENSIONS_JSON="${SYNOPKG_PKGVAR}/data/extensions.json"
+if [ ! -f "${EXTENSIONS_JSON}" ]; then
+    if [ -f "${SYNOPKG_PKGDEST}/../conf/extensions.json" ]; then
+        cp "${SYNOPKG_PKGDEST}/../conf/extensions.json" "${EXTENSIONS_JSON}"
+    fi
+fi
+
+# Enable extensions based on wizard selections
+SELECTED_EXTENSIONS="redis memcached imagick xdebug apcu mongodb pdo_pgsql pgsql soap ldap xsl tidy gmp shmop sysvmsg sysvshm xmlrpc igbinary"
+
+for ext_key in ${SELECTED_EXTENSIONS}; do
+    # Check if wizard variable is set (e.g., ext_redis="true")
+    var_name="ext_${ext_key}"
+    var_value=$(eval echo \$${var_name})
+
+    if [ "${var_value}" = "true" ] || [ "${var_value}" = "1" ]; then
+        echo "Enabling extension: ${ext_key}"
+
+        # Create INI file for extension
+        INI_FILE="${SYNOPKG_PKGDEST}/etc/conf.d/20-${ext_key}.ini"
+        echo "; Enable ${ext_key} extension" > "${INI_FILE}"
+        echo "extension=${ext_key}" >> "${INI_FILE}"
+    fi
+done
+
+# Initialize config.json
+CONFIG_JSON="${SYNOPKG_PKGVAR}/data/config.json"
+cat > "${CONFIG_JSON}" << 'EOFJSON'
+{
+  "version": "8.3.28",
+  "install_date": "",
+  "last_modified": "",
+  "admin_port": 9083,
+  "fpm_socket": "/run/php-fpm/php83-fpm.sock"
+}
+EOFJSON
+
+INSTALL_DATE=$(date -I)
+sed -i "s|\"install_date\": \"\"|\"install_date\": \"${INSTALL_DATE}\"|" "${CONFIG_JSON}"
+sed -i "s|\"last_modified\": \"\"|\"last_modified\": \"${INSTALL_DATE}\"|" "${CONFIG_JSON}"
+
+# Initialize modifications log
+touch "${SYNOPKG_PKGVAR}/logs/modifications.log"
+echo "[$(date -Iseconds)] Package installed" >> "${SYNOPKG_PKGVAR}/logs/modifications.log"
+
+# Register with Web Station (if installed)
+if [ -d "/var/packages/WebStation" ]; then
+    echo "Registering with Web Station..."
+
+    # Create Web Station backend configuration
+    WS_BACKEND_DIR="/usr/syno/etc/packages/WebStation/backend.d"
+    if [ -d "${WS_BACKEND_DIR}" ]; then
+        WS_PHP_CONF="${WS_BACKEND_DIR}/php83.json"
+        cat > "${WS_PHP_CONF}" << EOFWS
+{
+  "backend": 12,
+  "display_name": "PHP 8.3",
+  "version": "8.3.28",
+  "php": "${SYNOPKG_PKGDEST}/bin/php",
+  "php-fpm": "${SYNOPKG_PKGDEST}/bin/php-fpm",
+  "php-config": "${SYNOPKG_PKGDEST}/bin/php-config",
+  "conf": "${SYNOPKG_PKGDEST}/etc/php-fpm.conf",
+  "ini": "${SYNOPKG_PKGDEST}/etc/php.ini",
+  "extension_dir": "${SYNOPKG_PKGDEST}/lib/php/extensions"
+}
+EOFWS
+        echo "Web Station integration complete"
+    fi
+fi
+
+echo "==> Post-installation complete"
+echo "PHP 8.3.28 installed at: ${SYNOPKG_PKGDEST}"
+echo "Configuration: ${PHP_INI}"
+echo "Extensions: ${SYNOPKG_PKGDEST}/etc/conf.d/"
+echo "Logs: ${SYNOPKG_PKGVAR}/logs/"
+
+exit 0

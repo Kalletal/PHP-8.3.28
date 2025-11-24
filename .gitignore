@@ -1,0 +1,65 @@
+# PHP Extension Manager for Synology NAS - .gitignore
+
+# PHP
+vendor/
+composer.lock
+*.log
+*.cache
+.env
+.env.local
+
+# Build artifacts
+build/downloads/
+build/build_output/
+build/toolchain/
+build/php-8.3.28/
+build_output/
+*.tar.xz
+*.tar.gz
+*.tgz
+*.txz
+
+# SPK packages
+*.spk
+package.tgz
+
+# Compiled binaries
+*.so
+*.o
+*.a
+bin/php
+bin/php-fpm
+lib/php/extensions/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
+var/logs/
+
+# Temporary files
+tmp/
+*.tmp
+*.bak
+*.backup
+
+# Node modules (if any frontend tooling)
+node_modules/
+
+# Test coverage
+coverage/
+.phpunit.result.cache
+
+# Synology specific
+/var/packages/
