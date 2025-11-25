@@ -1,150 +1,24 @@
 [{
-  "step_title": "Select PHP Extensions - Essential (Always Enabled)",
+  "step_title": "PHP Extensions - Presets",
   "items": [{
-    "type": "textfield",
-    "desc": "<p><strong>The following essential extensions are always enabled:</strong></p><p>openssl, opcache, pdo, pdo_mysql, mysqli, mbstring, curl, gd, zip, xml, dom, simplexml, xmlreader, xmlwriter, tokenizer, bcmath, json, session, filter, hash, ctype, iconv, fileinfo, ftp, sockets, posix, pcntl, intl, exif, calendar, gettext, zlib, bz2, pdo_sqlite, sqlite3, sodium, readline, sysvsem</p>",
-    "subitems": [{
-      "key": "essential_extensions",
-      "hidden": true,
-      "defaultValue": "enabled"
-    }]
-  }]
-}, {
-  "step_title": "Select PHP Extensions - Caching",
-  "items": [{
-    "type": "multiselect",
-    "desc": "Select caching extensions to install:",
+    "type": "singleselect",
+    "desc": "Choose an extension preset. Additional extensions can be enabled via conf.d/*.ini files after installation:",
     "subitems": [
-      {
-        "key": "ext_redis",
-        "desc": "Redis - In-memory data store client (recommended for Laravel, Symfony)",
-        "defaultValue": false
-      },
-      {
-        "key": "ext_memcached",
-        "desc": "Memcached - Distributed memory caching system",
-        "defaultValue": false
-      },
-      {
-        "key": "ext_apcu",
-        "desc": "APCu - User cache for sharing data between requests",
-        "defaultValue": false
-      },
-      {
-        "key": "ext_igbinary",
-        "desc": "Igbinary - Binary serialization format (reduces memory)",
-        "defaultValue": false
-      }
+      {"key": "preset_minimal", "desc": "Minimal - Core extensions only (opcache, pdo, mysqli, mbstring, curl, openssl, session)", "defaultValue": false},
+      {"key": "preset_standard", "desc": "Standard - Common web development extensions (recommended)", "defaultValue": true},
+      {"key": "preset_full", "desc": "Full - All 89 extensions enabled", "defaultValue": false}
     ]
   }]
 }, {
-  "step_title": "Select PHP Extensions - Databases",
+  "step_title": "PHP Extensions - Optional Features",
   "items": [{
     "type": "multiselect",
-    "desc": "Select database extensions to install:",
+    "desc": "Enable additional optional features:",
     "subitems": [
-      {
-        "key": "ext_pdo_pgsql",
-        "desc": "PDO PostgreSQL - PostgreSQL database driver for PDO",
-        "defaultValue": false
-      },
-      {
-        "key": "ext_pgsql",
-        "desc": "PostgreSQL - PostgreSQL database support",
-        "defaultValue": false
-      },
-      {
-        "key": "ext_mongodb",
-        "desc": "MongoDB - NoSQL database driver",
-        "defaultValue": false
-      }
-    ]
-  }]
-}, {
-  "step_title": "Select PHP Extensions - Graphics",
-  "items": [{
-    "type": "multiselect",
-    "desc": "Select graphics and image processing extensions:",
-    "subitems": [
-      {
-        "key": "ext_imagick",
-        "desc": "ImageMagick - Advanced image processing (recommended for media sites)",
-        "defaultValue": false
-      }
-    ]
-  }]
-}, {
-  "step_title": "Select PHP Extensions - Web Services & Network",
-  "items": [{
-    "type": "multiselect",
-    "desc": "Select web services and networking extensions:",
-    "subitems": [
-      {
-        "key": "ext_soap",
-        "desc": "SOAP - SOAP web services protocol",
-        "defaultValue": false
-      },
-      {
-        "key": "ext_ldap",
-        "desc": "LDAP - LDAP directory access protocol",
-        "defaultValue": false
-      },
-      {
-        "key": "ext_xmlrpc",
-        "desc": "XML-RPC - XML-RPC protocol support",
-        "defaultValue": false
-      }
-    ]
-  }]
-}, {
-  "step_title": "Select PHP Extensions - Utilities",
-  "items": [{
-    "type": "multiselect",
-    "desc": "Select utility extensions:",
-    "subitems": [
-      {
-        "key": "ext_xsl",
-        "desc": "XSL - XSL transformations",
-        "defaultValue": false
-      },
-      {
-        "key": "ext_tidy",
-        "desc": "Tidy - HTML cleanup and repair",
-        "defaultValue": false
-      },
-      {
-        "key": "ext_gmp",
-        "desc": "GMP - GNU Multiple Precision arithmetic",
-        "defaultValue": false
-      },
-      {
-        "key": "ext_shmop",
-        "desc": "Shmop - Shared memory operations",
-        "defaultValue": false
-      },
-      {
-        "key": "ext_sysvmsg",
-        "desc": "System V Messages - Message queue support",
-        "defaultValue": false
-      },
-      {
-        "key": "ext_sysvshm",
-        "desc": "System V Shared Memory - Shared memory support",
-        "defaultValue": false
-      }
-    ]
-  }]
-}, {
-  "step_title": "Select PHP Extensions - Development",
-  "items": [{
-    "type": "multiselect",
-    "desc": "Select development and debugging extensions (not recommended for production):",
-    "subitems": [
-      {
-        "key": "ext_xdebug",
-        "desc": "Xdebug - Debugging and profiling (WARNING: significant performance impact)",
-        "defaultValue": false
-      }
+      {"key": "ext_redis", "desc": "Redis - In-memory data store (for caching)", "defaultValue": false},
+      {"key": "ext_apcu", "desc": "APCu - User cache", "defaultValue": false},
+      {"key": "ext_swoole", "desc": "Swoole - Async framework", "defaultValue": false},
+      {"key": "ext_xdebug", "desc": "Xdebug - Debugging (WARNING: slow)", "defaultValue": false}
     ]
   }]
 }, {
@@ -155,14 +29,7 @@
     "subitems": [{
       "key": "php_memory_limit",
       "desc": "Maximum memory per script (default: 256M)",
-      "defaultValue": "256M",
-      "validator": {
-        "allowBlank": false,
-        "regex": {
-          "expr": "^[0-9]+(M|G)$",
-          "errorText": "Format must be like 256M or 1G"
-        }
-      }
+      "defaultValue": "256M"
     }]
   }, {
     "type": "textfield",
@@ -170,55 +37,31 @@
     "subitems": [{
       "key": "php_upload_max_filesize",
       "desc": "Maximum upload file size (default: 64M)",
-      "defaultValue": "64M",
-      "validator": {
-        "allowBlank": false,
-        "regex": {
-          "expr": "^[0-9]+(M|G)$",
-          "errorText": "Format must be like 64M or 1G"
-        }
-      }
+      "defaultValue": "64M"
     }]
   }, {
     "type": "textfield",
     "desc": "POST Maximum Size:",
     "subitems": [{
       "key": "php_post_max_size",
-      "desc": "Maximum POST data size (default: 64M, should be >= upload_max_filesize)",
-      "defaultValue": "64M",
-      "validator": {
-        "allowBlank": false,
-        "regex": {
-          "expr": "^[0-9]+(M|G)$",
-          "errorText": "Format must be like 64M or 1G"
-        }
-      }
+      "desc": "Maximum POST data size (default: 64M)",
+      "defaultValue": "64M"
     }]
   }, {
     "type": "textfield",
     "desc": "Maximum Execution Time:",
     "subitems": [{
       "key": "php_max_execution_time",
-      "desc": "Maximum script execution time in seconds (default: 300, 0 = unlimited)",
-      "defaultValue": "300",
-      "validator": {
-        "allowBlank": false,
-        "regex": {
-          "expr": "^[0-9]+$",
-          "errorText": "Must be a number (seconds)"
-        }
-      }
+      "desc": "Maximum script execution time in seconds (default: 300)",
+      "defaultValue": "300"
     }]
   }, {
     "type": "textfield",
     "desc": "Timezone:",
     "subitems": [{
       "key": "php_timezone",
-      "desc": "PHP default timezone (default: UTC, examples: America/New_York, Europe/Paris, Asia/Shanghai)",
-      "defaultValue": "UTC",
-      "validator": {
-        "allowBlank": false
-      }
+      "desc": "PHP default timezone (default: UTC)",
+      "defaultValue": "UTC"
     }]
   }]
 }]

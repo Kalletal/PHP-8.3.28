@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # PHP 8.3.28 Post-Uninstallation Script
 # Task T041
 # Cleans up package data, logs, and Web Station integration

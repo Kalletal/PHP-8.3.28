@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # PHP 8.3.28 Pre-Uninstallation Script
 # Task T040
 # Checks for active PHP-FPM connections and warns user

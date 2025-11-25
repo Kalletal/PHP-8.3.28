@@ -1,0 +1,11 @@
+#!/bin/sh
+# PHP 8.3.28 Pre-Upgrade Script
+# Backup configuration before upgrade
+
+PACKAGE_NAME="PHP8328"
+
+echo "==> PHP 8.3.28 Pre-Upgrade"
+
+# Nothing to do - DSM handles backup automatically
+echo "Pre-upgrade complete"
+exit 0

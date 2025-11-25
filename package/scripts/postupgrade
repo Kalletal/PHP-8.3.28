@@ -1,0 +1,11 @@
+#!/bin/sh
+# PHP 8.3.28 Post-Upgrade Script
+# Restore configuration after upgrade
+
+PACKAGE_NAME="PHP8328"
+
+echo "==> PHP 8.3.28 Post-Upgrade"
+
+# Nothing to do - DSM handles restore automatically
+echo "Post-upgrade complete"
+exit 0

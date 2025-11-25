@@ -1,0 +1,12 @@
+{
+    ".url": {
+        "SYNO.SDS.PHP8328.Application": {
+            "type": "url",
+            "title": "PHP 8.3.28",
+            "desc": "PHP Extension Manager",
+            "icon": "images/PHP8328_{0}.png",
+            "url": "/webman/3rdparty/PHP8328/index.html",
+            "allUsers": false
+        }
+    }
+}

@@ -19,6 +19,8 @@ echo "==> Building dependencies for Synology Geminilake"
 echo "==> Install prefix: ${INSTALL_DIR}"
 
 # Dependency versions
+OPENSSL_VERSION="3.5.4"
+ZLIB_VERSION="1.3.1"
 LIBPNG_VERSION="1.6.43"
 LIBJPEG_VERSION="3.0.1"
 FREETYPE_VERSION="2.13.2"
@@ -42,6 +44,40 @@ download_extract() {
         echo "Extracting ${tarball}..."
         tar xf "${DOWNLOAD_DIR}/${tarball}" -C "${SRC_DIR}"
     fi
+}
+
+# Build zlib (required by libpng and OpenSSL)
+build_zlib() {
+    echo "==> Building zlib ${ZLIB_VERSION}"
+    download_extract "https://zlib.net/zlib-${ZLIB_VERSION}.tar.gz" "zlib-${ZLIB_VERSION}"
+
+    cd "${SRC_DIR}/zlib-${ZLIB_VERSION}"
+    CHOST=x86_64-pc-linux-gnu \
+    ./configure \
+        --prefix="${INSTALL_DIR}"
+    make -j$(nproc)
+    make install
+}
+
+# Build OpenSSL (required by libzip and PHP)
+build_openssl() {
+    echo "==> Building OpenSSL ${OPENSSL_VERSION}"
+    download_extract "https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz" "openssl-${OPENSSL_VERSION}"
+
+    cd "${SRC_DIR}/openssl-${OPENSSL_VERSION}"
+
+    # Configure OpenSSL for x86-64
+    # Note: We use CC environment variable instead of --cross-compile-prefix
+    ./Configure linux-x86_64 \
+        --prefix="${INSTALL_DIR}" \
+        --openssldir="${INSTALL_DIR}/ssl" \
+        zlib-dynamic \
+        shared \
+        no-tests \
+        --libdir=lib
+
+    make -j$(nproc)
+    make install_sw install_ssldirs
 }
 
 # Build libpng
@@ -68,8 +104,12 @@ build_libjpeg() {
     mkdir -p build && cd build
     cmake .. \
         -DCMAKE_SYSTEM_NAME=Linux \
+        -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
         -DCMAKE_C_COMPILER=${CC} \
         -DCMAKE_INSTALL_PREFIX="${INSTALL_DIR}" \
+        -DCMAKE_C_FLAGS="${CFLAGS}" \
+        -DCMAKE_EXE_LINKER_FLAGS="${LDFLAGS}" \
+        -DCMAKE_SHARED_LINKER_FLAGS="${LDFLAGS}" \
         -DENABLE_SHARED=ON \
         -DENABLE_STATIC=OFF
     make -j$(nproc)
@@ -116,9 +156,19 @@ build_libzip() {
     mkdir -p build && cd build
     cmake .. \
         -DCMAKE_SYSTEM_NAME=Linux \
+        -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
         -DCMAKE_C_COMPILER=${CC} \
         -DCMAKE_INSTALL_PREFIX="${INSTALL_DIR}" \
-        -DBUILD_SHARED_LIBS=ON
+        -DCMAKE_C_FLAGS="${CFLAGS}" \
+        -DCMAKE_EXE_LINKER_FLAGS="${LDFLAGS} -Wl,-rpath,${INSTALL_DIR}/lib" \
+        -DCMAKE_SHARED_LINKER_FLAGS="${LDFLAGS} -Wl,-rpath,${INSTALL_DIR}/lib" \
+        -DCMAKE_INSTALL_RPATH="${INSTALL_DIR}/lib" \
+        -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
+        -DBUILD_SHARED_LIBS=ON \
+        -DBUILD_TOOLS=OFF \
+        -DBUILD_REGRESS=OFF \
+        -DBUILD_EXAMPLES=OFF \
+        -DBUILD_DOC=OFF
     make -j$(nproc)
     make install
 }
@@ -161,6 +211,8 @@ build_imagemagick() {
 echo "==> Starting dependency builds"
 
 build_oniguruma
+build_zlib
+build_openssl
 build_libpng
 build_libjpeg
 build_freetype

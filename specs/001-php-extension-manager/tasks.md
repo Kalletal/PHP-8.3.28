@@ -163,31 +163,40 @@ This document provides a complete, dependency-ordered task breakdown for impleme
 
 ### Backend API
 
-- [ ] T053 [US2] Create backend/src/api/ExtensionController.php with GET /api/extensions endpoint
+- [X] T053 [US2] Create backend/src/api/ExtensionController.php with GET /api/extensions endpoint
+  - Implemented as package/ui/api.cgi (PHP CGI script)
 - [ ] T054 [P] [US2] Create backend/src/services/ExtensionManager.php to load extensions.json and filter by availability
+  - Partially implemented in api.cgi
 - [ ] T055 [P] [US2] Implement DependencyChecker integration in ExtensionManager to hide extensions with missing system libraries (FR-022)
-- [ ] T056 [US2] Create backend/public/index.php as API entry point with routing to ExtensionController
+- [X] T056 [US2] Create backend/public/index.php as API entry point with routing to ExtensionController
+  - Implemented as package/ui/api.cgi
 - [ ] T057 [US2] Add CSRF token generation and validation to backend/src/lib/Security.php
 - [ ] T058 [US2] Add DSM session validation to backend/src/lib/Auth.php (check admin privileges)
 
 ### Frontend UI
 
-- [ ] T059 [US2] Create frontend/src/index.html with DSM-style pop-up layout
-- [ ] T060 [P] [US2] Create frontend/src/css/styles.css matching Synology DSM UI guidelines
-- [ ] T061 [US2] Create frontend/src/js/api-client.js to call GET /api/extensions
-- [ ] T062 [US2] Create frontend/src/js/app.js to:
+- [X] T059 [US2] Create frontend/src/index.html with DSM-style pop-up layout
+  - Implemented as package/ui/index.html
+- [X] T060 [P] [US2] Create frontend/src/css/styles.css matching Synology DSM UI guidelines
+  - Implemented inline in index.html
+- [X] T061 [US2] Create frontend/src/js/api-client.js to call GET /api/extensions
+  - Implemented in package/ui/app.js
+- [X] T062 [US2] Create frontend/src/js/app.js to:
   - Load extensions from API
   - Render extension list with checkboxes (enabled=checked, disabled=unchecked)
   - Group by category with collapsible sections
   - Display extension details (name, description, category, version)
+  - Implemented as package/ui/app.js
 - [ ] T063 [P] [US2] Create frontend/src/locales/en.json, fr.json, de.json, zh.json with i18n strings (FR-023)
 - [ ] T064 [US2] Create frontend/src/js/i18n.js for language detection and translation
 
 ### Package Integration
 
-- [ ] T065 [US2] Update package/INFO with adminport="9000", adminurl="index.html", adminprotocol="http"
-- [ ] T066 [US2] Copy frontend/src/* to package/target/ui/ during SPK build
+- [X] T065 [US2] Update package/INFO with adminport="9083", adminurl="/index.html", dsmuidir="ui"
+- [X] T066 [US2] Copy frontend/src/* to package/target/ui/ during SPK build
+  - UI files are now in package/ui/ and included in package.tgz
 - [ ] T067 [US2] Copy backend/* to package/target/api/ during SPK build
+  - Backend API merged into ui/api.cgi
 
 ### Testing
 

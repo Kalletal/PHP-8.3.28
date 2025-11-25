@@ -1,29 +1,34 @@
-#!/bin/bash
+#!/bin/sh
 # PHP 8.3.28 Post-Installation Script
 # Task T038
 # Creates directories, generates php.ini, enables selected extensions
+# DSM 7 compatible - runs as package user, not root
 
-set -e
-
+# Don't use set -e to allow graceful error handling
 PACKAGE_NAME="PHP8328"
-SYNOPKG_PKGDEST="/var/packages/${PACKAGE_NAME}/target"
-SYNOPKG_PKGVAR="/var/packages/${PACKAGE_NAME}/var"
+
+# Use SYNOPKG_PKGDEST if provided by DSM, otherwise construct it
+if [ -z "${SYNOPKG_PKGDEST}" ]; then
+    SYNOPKG_PKGDEST="/var/packages/${PACKAGE_NAME}/target"
+fi
+if [ -z "${SYNOPKG_PKGVAR}" ]; then
+    SYNOPKG_PKGVAR="/var/packages/${PACKAGE_NAME}/var"
+fi
 
 echo "==> PHP 8.3.28 Post-Installation Setup"
+echo "SYNOPKG_PKGDEST=${SYNOPKG_PKGDEST}"
+echo "SYNOPKG_PKGVAR=${SYNOPKG_PKGVAR}"
 
-# Create required directories
+# Create required directories (within package directories only)
 echo "Creating package directories..."
-mkdir -p "${SYNOPKG_PKGVAR}/logs"
-mkdir -p "${SYNOPKG_PKGVAR}/data"
-mkdir -p "${SYNOPKG_PKGVAR}/backups"
-mkdir -p "${SYNOPKG_PKGDEST}/etc/conf.d"
-mkdir -p "/run/php-fpm"
+mkdir -p "${SYNOPKG_PKGVAR}/logs" 2>/dev/null || true
+mkdir -p "${SYNOPKG_PKGVAR}/data" 2>/dev/null || true
+mkdir -p "${SYNOPKG_PKGVAR}/backups" 2>/dev/null || true
+mkdir -p "${SYNOPKG_PKGDEST}/etc/conf.d" 2>/dev/null || true
 
-# Set permissions
-chown -R ${PACKAGE_NAME}:${PACKAGE_NAME} "${SYNOPKG_PKGVAR}" 2>/dev/null || chown -R http:http "${SYNOPKG_PKGVAR}"
-chown http:http "/run/php-fpm"
-chmod 755 "${SYNOPKG_PKGVAR}/logs"
-chmod 755 "${SYNOPKG_PKGVAR}/data"
+# Set permissions (only on package-owned directories)
+chmod 755 "${SYNOPKG_PKGVAR}/logs" 2>/dev/null || true
+chmod 755 "${SYNOPKG_PKGVAR}/data" 2>/dev/null || true
 
 # Generate php.ini from wizard values
 echo "Generating php.ini configuration..."
@@ -183,21 +188,55 @@ if [ ! -f "${EXTENSIONS_JSON}" ]; then
     fi
 fi
 
-# Enable extensions based on wizard selections
-SELECTED_EXTENSIONS="redis memcached imagick xdebug apcu mongodb pdo_pgsql pgsql soap ldap xsl tidy gmp shmop sysvmsg sysvshm xmlrpc igbinary"
+# Define extension presets
+MINIMAL_EXTENSIONS="opcache pdo pdo_mysql mysqli mbstring curl openssl session filter ctype tokenizer"
+STANDARD_EXTENSIONS="${MINIMAL_EXTENSIONS} xml dom simplexml xmlreader xmlwriter zip zlib bz2 phar gd exif bcmath gettext intl sodium sockets posix pcntl fileinfo iconv"
+FULL_EXTENSIONS="opcache pdo pdo_mysql mysqli mbstring curl openssl session filter ctype tokenizer xml dom simplexml xmlreader xmlwriter zip zlib bz2 phar gd exif bcmath gettext intl sodium sockets posix pcntl fileinfo iconv soap xmlrpc zstd apcu redis memcache igbinary msgpack yac swoole event ev ftp ssh2 shmop sysvmsg sysvsem sysvshm inotify sync calendar timezonedb trader ds yaml simdjson protobuf ion ast bitset quickhash xlswriter mailparse json_post apfd opentelemetry scoutapm spx excimer seaslog maxminddb psr raphf yaf yaconf stomp xdebug xhprof pcov uopz vld runkit7 xattr uploadprogress svm jsonpath"
 
-for ext_key in ${SELECTED_EXTENSIONS}; do
-    # Check if wizard variable is set (e.g., ext_redis="true")
+# Determine which preset to use
+if [ "${preset_minimal}" = "true" ]; then
+    EXTENSIONS_TO_ENABLE="${MINIMAL_EXTENSIONS}"
+    echo "Using MINIMAL preset"
+elif [ "${preset_full}" = "true" ]; then
+    EXTENSIONS_TO_ENABLE="${FULL_EXTENSIONS}"
+    echo "Using FULL preset"
+else
+    # Default: Standard preset
+    EXTENSIONS_TO_ENABLE="${STANDARD_EXTENSIONS}"
+    echo "Using STANDARD preset"
+fi
+
+# Enable preset extensions
+for ext in ${EXTENSIONS_TO_ENABLE}; do
+    EXT_SO="${SYNOPKG_PKGDEST}/lib/php/extensions/no-debug-non-zts-20230831/${ext}.so"
+    if [ -f "${EXT_SO}" ]; then
+        INI_FILE="${SYNOPKG_PKGDEST}/etc/conf.d/20-${ext}.ini"
+        if [ "${ext}" = "opcache" ]; then
+            echo "zend_extension=${ext}" > "${INI_FILE}"
+        else
+            echo "extension=${ext}" > "${INI_FILE}"
+        fi
+        echo "Enabled: ${ext}"
+    fi
+done
+
+# Enable additional optional extensions from wizard
+OPTIONAL_EXTENSIONS="redis apcu swoole xdebug"
+for ext_key in ${OPTIONAL_EXTENSIONS}; do
     var_name="ext_${ext_key}"
     var_value=$(eval echo \$${var_name})
 
     if [ "${var_value}" = "true" ] || [ "${var_value}" = "1" ]; then
-        echo "Enabling extension: ${ext_key}"
-
-        # Create INI file for extension
-        INI_FILE="${SYNOPKG_PKGDEST}/etc/conf.d/20-${ext_key}.ini"
-        echo "; Enable ${ext_key} extension" > "${INI_FILE}"
-        echo "extension=${ext_key}" >> "${INI_FILE}"
+        EXT_SO="${SYNOPKG_PKGDEST}/lib/php/extensions/no-debug-non-zts-20230831/${ext_key}.so"
+        if [ -f "${EXT_SO}" ]; then
+            INI_FILE="${SYNOPKG_PKGDEST}/etc/conf.d/20-${ext_key}.ini"
+            if [ "${ext_key}" = "xdebug" ]; then
+                echo "zend_extension=${ext_key}" > "${INI_FILE}"
+            else
+                echo "extension=${ext_key}" > "${INI_FILE}"
+            fi
+            echo "Enabled optional: ${ext_key}"
+        fi
     fi
 done
 
@@ -221,29 +260,10 @@ sed -i "s|\"last_modified\": \"\"|\"last_modified\": \"${INSTALL_DATE}\"|" "${CO
 touch "${SYNOPKG_PKGVAR}/logs/modifications.log"
 echo "[$(date -Iseconds)] Package installed" >> "${SYNOPKG_PKGVAR}/logs/modifications.log"
 
-# Register with Web Station (if installed)
+# Web Station integration is handled via conf/resource file
+# No runtime registration needed - DSM reads the resource file automatically
 if [ -d "/var/packages/WebStation" ]; then
-    echo "Registering with Web Station..."
-
-    # Create Web Station backend configuration
-    WS_BACKEND_DIR="/usr/syno/etc/packages/WebStation/backend.d"
-    if [ -d "${WS_BACKEND_DIR}" ]; then
-        WS_PHP_CONF="${WS_BACKEND_DIR}/php83.json"
-        cat > "${WS_PHP_CONF}" << EOFWS
-{
-  "backend": 12,
-  "display_name": "PHP 8.3",
-  "version": "8.3.28",
-  "php": "${SYNOPKG_PKGDEST}/bin/php",
-  "php-fpm": "${SYNOPKG_PKGDEST}/bin/php-fpm",
-  "php-config": "${SYNOPKG_PKGDEST}/bin/php-config",
-  "conf": "${SYNOPKG_PKGDEST}/etc/php-fpm.conf",
-  "ini": "${SYNOPKG_PKGDEST}/etc/php.ini",
-  "extension_dir": "${SYNOPKG_PKGDEST}/lib/php/extensions"
-}
-EOFWS
-        echo "Web Station integration complete"
-    fi
+    echo "Web Station detected - PHP 8.3 will be available via Web Station settings"
 fi
 
 echo "==> Post-installation complete"
